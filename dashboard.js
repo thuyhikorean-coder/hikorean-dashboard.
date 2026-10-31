@@ -3,9 +3,9 @@ const CONFIG = {
     MKT_ADS_URL: 'https://docs.google.com/spreadsheets/d/1VpBHpfY7foI6gLCCm62ABkXOYEMFlo_-/gviz/tq?tqx=out:csv&gid=394632649',
     QLCL_DAILY_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQY7qRLepn6kX8qNTuJqABTf5Xm7UBm6bPs89gSAZ6_fNbFfE6ULg8Jlxab5TD3oA/pub?gid=1405301812&single=true&output=csv',
     QLCL_OUTCOME_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQY7qRLepn6kX8qNTuJqABTf5Xm7UBm6bPs89gSAZ6_fNbFfE6ULg8Jlxab5TD3oA/pub?gid=531665888&single=true&output=csv',
-    SALE_TRACKING_URL: 'https://docs.google.com/spreadsheets/d/19XKkxjrQjs7zoeGMQFPyRhAORW5tD14FhvQP-Oj8Scw/export?format=csv&gid=11036957',
+    SALE_TRACKING_URL: 'https://docs.google.com/spreadsheets/d/19XKkxjrQjs7zoeGMQFPyRhAORW5tD14FhvQP-Oj8Scw/gviz/tq?tqx=out:csv&gid=11036957',
     UPSALE_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRzh_K2wpZTdnolPCRzYhVQxkq0B39c2zYRB4OLRsybc8LwAMFxsrCP98RRjbI--g/pub?gid=548776730&single=true&output=csv',
-    SOCIAL_URL: 'https://docs.google.com/spreadsheets/d/1VpBHpfY7foI6gLCCm62ABkXOYEMFlo_-/export?format=csv&gid=578202755',
+    SOCIAL_URL: 'https://docs.google.com/spreadsheets/d/1VpBHpfY7foI6gLCCm62ABkXOYEMFlo_-/gviz/tq?tqx=out:csv&gid=578202755',
     FEEDBACK_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTsv4tsHlXao_Awr8Xe1RI3tzGkL11KMJga_vlXv7_y8Nz6jwbfzoaoBUTbTk63TiUYz2shPpG0cEof/pub?gid=0&single=true&output=csv',
     TEACHER_COST_URL: 'https://docs.google.com/spreadsheets/d/1B95z7EC1sc7PVhxakfvebClDSu2yCGRyHwHtHw7xW-g/gviz/tq?tqx=out:csv&gid=0'
 };
@@ -16,10 +16,17 @@ document.addEventListener('DOMContentLoaded', () => {
     console.clear();
     console.log("HIKOREAN DASHBOARD starting...");
 
+    // Render immediately with pre-loaded data.js snapshot so UI is never blank
+    try {
+        initDashboard();
+    } catch (e) {
+        console.warn("Initial render warning:", e);
+    }
+
     const selector = document.getElementById('monthSelector');
     if (selector) {
         selector.addEventListener('change', () => {
-            if (CURRENT_RAW_DATA) {
+            if (CURRENT_RAW_DATA && CURRENT_RAW_DATA.SALE_REVENUE_URL) {
                 processAllData(CURRENT_RAW_DATA);
                 initDashboard();
             }
@@ -49,7 +56,9 @@ async function fetchRealTimeData() {
     CURRENT_RAW_DATA = data;
 
     try {
-        processAllData(data);
+        if (data.SALE_REVENUE_URL) {
+            processAllData(data);
+        }
         initDashboard();
     } catch (err) {
         console.error("Critical error in data processing:", err);
