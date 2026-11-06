@@ -1,9 +1,9 @@
 window.DASHBOARD_DATA = {
     "updateDate": "Đang cập nhật...",
-    "month": "Tháng 10, 2026",
+    "month": "Tháng 11, 2026",
     "summary": {
         "totalRevenue": 330953000,
-        "revenueGoal": 375000000,
+        "revenueGoal": 400000000,
         "mktCost": 20208654,
         "mktTarget": 15,
         "mktCostRatio": "22.8",
