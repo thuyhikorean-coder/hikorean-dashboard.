@@ -966,10 +966,10 @@ function initDashboard() {
     const selectorMonth = document.getElementById('monthSelector');
     const curSelVal = selectorMonth ? selectorMonth.value : "11-2026";
     if (curSelVal === "11-2026") {
-        if (targetNewRevEl) targetNewRevEl.textContent = 'Mục tiêu: 56 HV (350.000.000 đ)';
+        if (targetNewRevEl) targetNewRevEl.textContent = 'Mục tiêu: 59 HV (350.000.000 đ)';
         if (targetUpRevEl) targetUpRevEl.textContent = 'Mục tiêu: 12 HV (50.000.000 đ)';
         if (saleHeaderAOVEl) saleHeaderAOVEl.innerHTML = '🎯 AOV: <strong>5.88M</strong>/đơn';
-        if (saleHeaderTeamEl) saleHeaderTeamEl.innerHTML = '🎯 Team: <strong>78 HV</strong> <span style="font-weight:400; color:var(--text-muted); font-size:0.68rem;">(56 New + 12 Up)</span>';
+        if (saleHeaderTeamEl) saleHeaderTeamEl.innerHTML = '🎯 Team: <strong>71 HV</strong> <span style="font-weight:400; color:var(--text-muted); font-size:0.68rem;">(59 New + 12 Up)</span>';
     } else if (curSelVal === "08-2026") {
         if (targetNewRevEl) targetNewRevEl.textContent = 'Mục tiêu: 394.000.000 đ';
         if (targetUpRevEl) targetUpRevEl.textContent = 'Mục tiêu: 26.000.000 đ';
@@ -1045,12 +1045,12 @@ function renderWeeklySprint() {
                     <div style="background: #FFFFFF; border: 1px solid rgba(212, 175, 55, 0.25); border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                             <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.3px;"><i class='bx bx-dollar-circle' style="color: var(--primary); font-size: 1rem; vertical-align: middle;"></i> 1. SALE (400M)</span>
-                            <span style="font-size: 0.7rem; background: rgba(212,175,55,0.15); color: #8D6E63; padding: 2px 8px; border-radius: 4px; font-weight: 700;">56 New + 12 Up</span>
+                            <span style="font-size: 0.7rem; background: rgba(212,175,55,0.15); color: #8D6E63; padding: 2px 8px; border-radius: 4px; font-weight: 700;">59 New + 12 Up</span>
                         </div>
                         <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.75;">
-                            • <b>Khánh Linh:</b> 150.000.000 VNĐ (21 New + 5 Up)<br>
-                            • <b>Hồng Thơm:</b> 150.000.000 VNĐ (21 New + 5 Up)<br>
-                            • <b>Minh Anh:</b> 100.000.000 VNĐ (14 New + 2 Up)<br>
+                            • <b>Khánh Linh:</b> 150.000.000 VNĐ (21 New + 6 Up)<br>
+                            • <b>Hồng Thơm:</b> 150.000.000 VNĐ (21 New + 6 Up)<br>
+                            • <b>Minh Anh:</b> 100.000.000 VNĐ (17 New)<br>
                             • <i>AOV: 5.88M / đơn · Tuần 1-4: 100M/tuần</i>
                         </div>
                     </div>
@@ -1559,9 +1559,9 @@ function renderSalesList() {
     if (selectedMonth === "11-2026") {
         targetAOV = 5880000;
         targetMap = {
-            'Khánh Linh': { rev: 150000000, new: 21, up: 5 },
-            'Hồng Thơm': { rev: 150000000, new: 21, up: 5 },
-            'Minh Anh': { rev: 100000000, new: 14, up: 2 }
+            'Khánh Linh': { rev: 150000000, new: 21, up: 6 },
+            'Hồng Thơm': { rev: 150000000, new: 21, up: 6 },
+            'Minh Anh': { rev: 100000000, new: 17, up: 0 }
         };
     } else if (selectedMonth === "08-2026") {
         targetAOV = 5880000;
@@ -1723,9 +1723,9 @@ function renderRaceCards() {
     if (selectedMonth === "11-2026") {
         targetAOVVal = 5.88;
         targets = [
-            { name: 'Khánh Linh', goal: 150000000, newGoal: 21, upGoal: 5 },
-            { name: 'Hồng Thơm', goal: 150000000, newGoal: 21, upGoal: 5 },
-            { name: 'Minh Anh', goal: 100000000, newGoal: 14, upGoal: 2 }
+            { name: 'Khánh Linh', goal: 150000000, newGoal: 21, upGoal: 6 },
+            { name: 'Hồng Thơm', goal: 150000000, newGoal: 21, upGoal: 6 },
+            { name: 'Minh Anh', goal: 100000000, newGoal: 17, upGoal: 0 }
         ];
     } else if (selectedMonth === "08-2026") {
         targetAOVVal = 5.88;
