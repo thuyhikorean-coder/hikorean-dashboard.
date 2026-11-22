@@ -518,16 +518,29 @@ function processAllData(data) {
 
         if (blockStartIdx >= 0) {
             const blockEnd = Math.min(blockStartIdx + 25, rowsMkt.length);
+            let foundCost = false, foundMess = false, foundLeads = false;
 
             for (let i = blockStartIdx + 1; i < blockEnd; i++) {
                 const label = (rowsMkt[i][0] || '').trim();
                 if (!label || label.startsWith('Max') || label.startsWith('Chỉ số')) break;
 
-                if (label === 'Chi phí Page chính') {
-                    for (let c = 3; c < rowsMkt[i].length; c++) {
-                        if (rowsMkt[i][c]) mktCost += parseMoney(rowsMkt[i][c]);
+                // Stop parsing when encountering the Page phụ section to avoid duplicate label overwrite
+                if (label.toLowerCase().includes('page phụ') && !label.toLowerCase().includes('chi phí')) {
+                    break;
+                }
+
+                if (label === 'Chi phí Page chính' && !foundCost) {
+                    foundCost = true;
+                    const totalVal = rowsMkt[i][1];
+                    if (totalVal && parseMoney(totalVal) > 0) {
+                        mktCost = parseMoney(totalVal);
+                    } else {
+                        for (let c = 3; c < rowsMkt[i].length; c++) {
+                            if (rowsMkt[i][c]) mktCost += parseMoney(rowsMkt[i][c]);
+                        }
                     }
-                } else if (label === 'Page chính - Mess') {
+                } else if (label === 'Page chính - Mess' && !foundMess) {
+                    foundMess = true;
                     const totalVal = rowsMkt[i][1];
                     if (totalVal) {
                         mktData = Math.round(parseMoney(totalVal)) || 0;
@@ -536,7 +549,8 @@ function processAllData(data) {
                             if (rowsMkt[i][c]) mktData += (Math.round(parseMoney(rowsMkt[i][c])) || 0);
                         }
                     }
-                } else if (label === 'Page chính - Lead') {
+                } else if (label === 'Page chính - Lead' && !foundLeads) {
+                    foundLeads = true;
                     const totalVal = rowsMkt[i][1];
                     if (totalVal) {
                         mktLeads = Math.round(parseMoney(totalVal)) || 0;
@@ -574,8 +588,8 @@ function processAllData(data) {
             totalData: mktData,
             totalLeads: mktLeads,
             totalOrders: allNewDoneCount,
-            targetOrders: (selM === "08") ? 67 : (selM === "10" ? 55 : 44),
-            targetNewRevenue: (selM === "08") ? 394000000 : (selM === "10" ? 315000000 : 250000000),
+            targetOrders: (selM === "11") ? 59 : ((selM === "08") ? 67 : (selM === "10" ? 55 : 44)),
+            targetNewRevenue: (selM === "11") ? 250000000 : ((selM === "08") ? 394000000 : (selM === "10" ? 315000000 : 250000000)),
             conversionRate: mktData > 0 ? ((allNewDoneCount / mktData) * 100).toFixed(1) : 0
         };
     }
