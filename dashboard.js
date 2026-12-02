@@ -1,3 +1,90 @@
+// ===== KHÓA MẬT KHẨU (đơn giản, chạy phía trình duyệt) =====
+// Đổi mật khẩu: tính SHA-256 của mật khẩu mới rồi thay vào PASS_HASH.
+(function () {
+    const PASS_HASH = '7865c9e78aa644856878ee704efbc0942fa8bdbd626784e0aece29ea45bbebac';
+    const KEY = 'hk_dash_auth';
+    try { if (sessionStorage.getItem(KEY) === PASS_HASH) return; } catch (e) {}
+
+    function sha256Fallback(str) {
+        const rr = (v, a) => (v >>> a) | (v << (32 - a));
+        const bytes = unescape(encodeURIComponent(str));
+        const K = [], H = [];
+        let isPrime = {}, cnt = 0;
+        for (let c = 2; cnt < 64; c++) {
+            if (!isPrime[c]) {
+                for (let i = 0; i < 313; i += c) isPrime[i] = c;
+                H[cnt] = (Math.pow(c, .5) * 4294967296) | 0;
+                K[cnt++] = (Math.pow(c, 1 / 3) * 4294967296) | 0;
+            }
+        }
+        const h0 = H.slice(0, 8);
+        const words = [];
+        let m = bytes + '\x80';
+        while (m.length % 64 - 56) m += '\x00';
+        for (let i = 0; i < m.length; i++) {
+            words[i >> 2] |= m.charCodeAt(i) << ((3 - i) % 4) * 8;
+        }
+        words[words.length] = (bytes.length * 8 / 4294967296) | 0;
+        words[words.length] = (bytes.length * 8) | 0;
+        let hash = h0;
+        for (let j = 0; j < words.length;) {
+            const w = words.slice(j, j += 16);
+            const old = hash;
+            hash = hash.slice(0, 8);
+            for (let i = 0; i < 64; i++) {
+                const w15 = w[i - 15], w2 = w[i - 2];
+                const a = hash[0], e = hash[4];
+                const t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + K[i] +
+                    (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+                const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                hash = [(t1 + t2) | 0].concat(hash);
+                hash[4] = (hash[4] + t1) | 0;
+                hash.length = 8;
+            }
+            for (let i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+        }
+        let out = '';
+        for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) {
+            const b = (hash[i] >> (j * 8)) & 255;
+            out += (b < 16 ? '0' : '') + b.toString(16);
+        }
+        return out;
+    }
+
+    async function sha256(str) {
+        if (window.crypto && crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return sha256Fallback(str);
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'hk-lock';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#FFF8E7;display:flex;align-items:center;justify-content:center;font-family:Inter,Arial,sans-serif;';
+    overlay.innerHTML = '<form id="hk-lock-form" style="background:#fff;padding:28px 32px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.12);text-align:center;min-width:300px;border:1.5px solid rgba(212,175,55,.5);">' +
+        '<div style="font-size:1.15rem;font-weight:900;color:#4E342E;margin-bottom:6px;">HIKOREAN DASHBOARD</div>' +
+        '<div style="font-size:.85rem;color:#8D6E63;margin-bottom:16px;">Nhập mật khẩu để xem</div>' +
+        '<input id="hk-lock-input" type="password" autocomplete="current-password" placeholder="Mật khẩu" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #D4AF37;border-radius:8px;font-size:1rem;outline:none;margin-bottom:10px;">' +
+        '<div id="hk-lock-err" style="color:#C62828;font-size:.8rem;min-height:18px;margin-bottom:8px;"></div>' +
+        '<button type="submit" style="width:100%;padding:10px;border:none;border-radius:8px;background:#D4AF37;color:#fff;font-weight:800;font-size:.95rem;cursor:pointer;">Vào xem</button></form>';
+    document.body.appendChild(overlay);
+    const input = overlay.querySelector('#hk-lock-input');
+    setTimeout(() => input.focus(), 50);
+    overlay.querySelector('#hk-lock-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const h = await sha256(input.value);
+        if (h === PASS_HASH) {
+            try { sessionStorage.setItem(KEY, PASS_HASH); } catch (e) {}
+            overlay.remove();
+        } else {
+            overlay.querySelector('#hk-lock-err').textContent = 'Sai mật khẩu, thử lại nhé.';
+            input.value = '';
+            input.focus();
+        }
+    });
+})();
+
 const CONFIG = {
     SALE_REVENUE_URL: 'https://docs.google.com/spreadsheets/d/19XKkxjrQjs7zoeGMQFPyRhAORW5tD14FhvQP-Oj8Scw/gviz/tq?tqx=out:csv&gid=1757451089',
     MKT_ADS_URL: 'https://docs.google.com/spreadsheets/d/1VpBHpfY7foI6gLCCm62ABkXOYEMFlo_-/gviz/tq?tqx=out:csv&gid=394632649',
@@ -106,7 +193,7 @@ function parseCSV(text) {
 function isFromTargetMonth(dateStr) {
     if (!dateStr) return false;
     const selector = document.getElementById('monthSelector');
-    const selectedValue = selector ? selector.value : "11-2026";
+    const selectedValue = selector ? selector.value : "12-2026";
     const [selM, selY] = selectedValue.split('-');
 
     // Robust parsing
@@ -180,16 +267,19 @@ function processAllData(data) {
         d.summary.revenueGoal = 375000000;
     } else if (selectedMonth === "11-2026") {
         d.summary.revenueGoal = 400000000;
+    } else if (selectedMonth === "12-2026") {
+        // T12: 3 Sale 400tr + Trâm Upsale 50tr
+        d.summary.revenueGoal = 450000000;
     } else {
         d.summary.revenueGoal = 300000000;
     }
-    d.summary.mktTarget = (selectedMonth === "09-2026" || selectedMonth === "10-2026" || selectedMonth === "11-2026") ? 15 : 12;
+    d.summary.mktTarget = (selectedMonth === "09-2026" || selectedMonth === "10-2026" || selectedMonth === "11-2026" || selectedMonth === "12-2026") ? 15 : 12;
     if (!d.financial) d.financial = {};
     if (!d.customer) d.customer = {};
     if (!d.process) d.process = {};
     if (!d.growth) d.growth = {};
     if (!d.okrs) d.okrs = [];
-    
+
     // Reset temporary state
     window.FINAL_WEEK_STATS = {};
 
@@ -246,7 +336,7 @@ function processAllData(data) {
             revBySale['Khánh Hạ'] = 0; revBySale['Thu Thuỷ'] = 0;
             newCount['Khánh Hạ'] = 0; newCount['Thu Thuỷ'] = 0;
             upCount['Khánh Hạ'] = 0; upCount['Thu Thuỷ'] = 0;
-        } else if (selectedMonth === "10-2026" || selectedMonth === "11-2026") {
+        } else if (selectedMonth === "10-2026" || selectedMonth === "11-2026" || selectedMonth === "12-2026") {
             revBySale['Minh Anh'] = 0;
             newCount['Minh Anh'] = 0;
             upCount['Minh Anh'] = 0;
@@ -355,12 +445,12 @@ function processAllData(data) {
                 const stdDate = standardizeDate(row[0]);
                 const amount = parseMoney(hasMaAdsCol ? row[9] : row[8]);
                 const saleName = row[3]?.trim() || 'N/A';
-                
+
                 if (stdDate.length >= 10) {
                     const dKey = stdDate.substring(5, 10);
                     if (!dailyRevMap[saleName]) dailyRevMap[saleName] = {};
                     dailyRevMap[saleName][dKey] = (dailyRevMap[saleName][dKey] || 0) + amount;
-                    
+
                     if (dKey === latestDateKey) {
                         todayRevBySale[saleName] = (todayRevBySale[saleName] || 0) + amount;
                     }
@@ -371,7 +461,7 @@ function processAllData(data) {
         const selectedValue = selector ? selector.value : "11-2026";
         const [selM, selY] = selectedValue.split('-');
         const isCurrentMonth = (todayObj.getFullYear() == selY && (todayObj.getMonth() + 1) == selM);
-        
+
         let maxDay = isCurrentMonth ? todayObj.getDate() : new Date(selY, selM, 0).getDate();
         for (let d = 1; d <= maxDay; d++) {
             const tempKey = `${selM.padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -415,7 +505,8 @@ function processAllData(data) {
         DASHBOARD_DATA.financial.latestDate = latestDateKey;
 
         // Calculate Global Upsell Completion Rate (% Hoàn thành chỉ tiêu Đơn UP: thực đạt / chỉ tiêu)
-        const targetUpOrders = (selM === "08") ? 6 : ((selM === "10" || selM === "11") ? 12 : 10);
+        // T8: 6 | T10, T11: 12 | T12: 27 (Sale 10 + Trâm 17) | còn lại: 10
+        const targetUpOrders = (selM === "08") ? 6 : ((selM === "10" || selM === "11") ? 12 : (selM === "12" ? 27 : 10));
         DASHBOARD_DATA.summary.upsellRate = targetUpOrders > 0 ? ((totalUpCount / targetUpOrders) * 100).toFixed(1) : 0;
         DASHBOARD_DATA.summary.totalUpCount = totalUpCount;
 
@@ -427,7 +518,7 @@ function processAllData(data) {
         let minhAnhRev = 0;
         let hangNgaRev = 0;
         const monthPrefix = selM.padStart(2, '0');
-        
+
         if (dailyRevMap['Hồng Thơm']) {
             Object.keys(dailyRevMap['Hồng Thơm']).forEach(dateKey => {
                 if (dateKey >= `${monthPrefix}-10` && dateKey <= `${monthPrefix}-16`) {
@@ -480,14 +571,15 @@ function processAllData(data) {
                 { name: 'Khánh Hạ', current: khanhHaRev, type: 'full-time' },
                 { name: 'Thu Thủy', current: thuyRev, type: 'part-time' }
             );
-        } else if (selM === "10" || selM === "11") {
+        } else if (selM === "10" || selM === "11" || selM === "12") {
             individuals.push(
                 { name: 'Minh Anh', current: minhAnhRev, type: 'part-time' }
             );
         }
 
+        // Mục tiêu team theo tuần: T11, T12 = 100tr/tuần (3 Sale)
         let teamTarget = 0;
-        if (selM === "11") {
+        if (selM === "11" || selM === "12") {
             teamTarget = 100000000;
         } else {
             individuals.forEach(p => {
@@ -584,12 +676,13 @@ function processAllData(data) {
             const isNew = type.includes('MỚI') || type.includes('NEW');
             return isNew && (status === 'DONE' || status === 'DEPOSIT');
         }).length;
+        // T12: 63 đơn New (43 + 20 Organic/Seeding); DT Ads mục tiêu 150tr
         DASHBOARD_DATA.customer.funnel = {
             totalData: mktData,
             totalLeads: mktLeads,
             totalOrders: allNewDoneCount,
-            targetOrders: (selM === "11") ? 59 : ((selM === "08") ? 67 : (selM === "10" ? 55 : 44)),
-            targetNewRevenue: (selM === "11") ? 250000000 : ((selM === "08") ? 394000000 : (selM === "10" ? 315000000 : 250000000)),
+            targetOrders: (selM === "12") ? 63 : ((selM === "11") ? 59 : ((selM === "08") ? 67 : (selM === "10" ? 55 : 44))),
+            targetNewRevenue: (selM === "12") ? 150000000 : ((selM === "11") ? 250000000 : ((selM === "08") ? 394000000 : (selM === "10" ? 315000000 : 250000000))),
             conversionRate: mktData > 0 ? ((allNewDoneCount / mktData) * 100).toFixed(1) : 0
         };
     }
@@ -613,14 +706,14 @@ function processAllData(data) {
             const totalRemind = parseInt(row[5]) || 0; // Tổng tương tác/remind khách cũ
             const deepLeads = parseInt(row[6]) || 0; // Số Lead tương tác sâu/nhiệt (>3 câu)
             const stdDate = standardizeDate(row[0]);
-            
+
             if (!engagement[name]) engagement[name] = { interaction: 0, deepLeads: 0, totalRemind: 0, dailyPC: 0, dailyDeep: 0, latestDate: '' };
-            
+
             // Monthly accumulation
             engagement[name].interaction += totalPC;
             engagement[name].deepLeads += deepLeads;
             engagement[name].totalRemind += totalRemind;
-            
+
             // Track latest date per person (only if they have actual data)
             if ((totalPC > 0 || deepLeads > 0) && stdDate > (engagement[name].latestDate || '')) {
                 engagement[name].latestDate = stdDate;
@@ -675,7 +768,7 @@ function processAllData(data) {
     if (rowsTeacherCost && rowsTeacherCost.length > 1) {
         let totalCpRatio = 0;
         let validCpClasses = 0;
-        
+
         let startIdx = 1;
         for (let i = 0; i < Math.min(10, rowsTeacherCost.length); i++) {
             if (rowsTeacherCost[i][0] === 'STT') {
@@ -709,7 +802,7 @@ function processAllData(data) {
                 }
             }
         });
-        
+
         if (validCpClasses > 0) {
             DASHBOARD_DATA.summary.teacherCostRatio = (totalCpRatio / validCpClasses).toFixed(1);
         }
@@ -782,7 +875,15 @@ function processAllData(data) {
         if (finishedClasses.length === 0) {
             const selector = document.getElementById('monthSelector');
             const selectedMonth = selector ? selector.value : "11-2026";
-            if (selectedMonth === "11-2026") {
+            if (selectedMonth === "12-2026") {
+                // 4 lớp dự kiến kết khóa T12 (theo kế hoạch QLCL)
+                finishedClasses = [
+                    { id: "Giao tiếp sơ cấp 1:1", teacher: "Trần Thị Cẩm Tú", students: "-", passRate: "- %", csat: "0", attendance: "- %" },
+                    { id: "NT-SCK191ON", teacher: "Dương Thị Trang", students: "-", passRate: "- %", csat: "0", attendance: "- %" },
+                    { id: "GIAO TIẾP TC1ON 1-1", teacher: "Trần Thị Cẩm Tú", students: "-", passRate: "- %", csat: "0", attendance: "- %" },
+                    { id: "NT-TCK121ON", teacher: "Trịnh Thị Hồng Nhung", students: "-", passRate: "- %", csat: "0", attendance: "- %" }
+                ];
+            } else if (selectedMonth === "11-2026") {
                 finishedClasses = [
                     { id: "LUYÊN PHẢN XẠ, SỬA PHÁT ÂM K2", teacher: "Nguyễn Phương Thúy", students: "-", passRate: "- %", csat: "0", attendance: "- %" },
                     { id: "MATCHUM1K192ON 1:1", teacher: "Nguyễn Thu Thủy", students: "-", passRate: "- %", csat: "0", attendance: "- %" },
@@ -907,7 +1008,7 @@ function processAllData(data) {
             const className = r[1]?.trim();
             pot += val;
             if (val > 0 && upsellList.length < 5) {
-                upsellList.push({ name: r[4], class: className, amount: val }); 
+                upsellList.push({ name: r[4], class: className, amount: val });
             }
 
             if (className) {
@@ -932,7 +1033,7 @@ function processAllData(data) {
     d.okrs[0].krs[0].name = `Doanh thu tháng (Mục tiêu: ${(d.summary.revenueGoal / 1000000).toFixed(0)}tr)`;
     d.okrs[0].krs[0].progress = Math.min(100, Math.round((d.summary.totalRevenue / d.summary.revenueGoal) * 100));
 
-    const mktRatioTarget = (selectedMonth === "09-2026" || selectedMonth === "10-2026" || selectedMonth === "11-2026") ? 15 : 12;
+    const mktRatioTarget = (selectedMonth === "09-2026" || selectedMonth === "10-2026" || selectedMonth === "11-2026" || selectedMonth === "12-2026") ? 15 : 12;
     d.okrs[0].krs[1].current = d.summary.mktCostRatio;
     d.okrs[0].krs[1].target = mktRatioTarget;
     d.okrs[0].krs[1].name = `Tối ưu MKT/DT (Mục tiêu: < ${mktRatioTarget}%)`;
@@ -951,7 +1052,7 @@ function processAllData(data) {
     d.okrs[1].krs[1].name = `HV Đạt chuẩn (≥ ${targetPass}%)`;
     d.okrs[1].krs[1].progress = Math.min(100, Math.round((d.growth.avgPassRate / targetPass) * 100));
 
-    const targetAttn = (selectedMonth === "11-2026") ? 85 : 80;
+    const targetAttn = (selectedMonth === "11-2026" || selectedMonth === "12-2026") ? 85 : 80;
     d.okrs[1].krs[2].current = d.process.avgAttendance;
     d.okrs[1].krs[2].target = targetAttn;
     d.okrs[1].krs[2].name = `Tỉ lệ chuyên cần (≥ ${targetAttn}%)`;
@@ -979,7 +1080,12 @@ function initDashboard() {
     const saleHeaderTeamEl = document.getElementById('saleHeaderTeam');
     const selectorMonth = document.getElementById('monthSelector');
     const curSelVal = selectorMonth ? selectorMonth.value : "11-2026";
-    if (curSelVal === "11-2026") {
+    if (curSelVal === "12-2026") {
+        if (targetNewRevEl) targetNewRevEl.textContent = 'Mục tiêu: 63 HV (370.000.000 đ)';
+        if (targetUpRevEl) targetUpRevEl.textContent = 'Mục tiêu: 27 HV (80.000.000 đ)';
+        if (saleHeaderAOVEl) saleHeaderAOVEl.innerHTML = '🎯 AOV: <strong>5.88M</strong> New · <strong>3M</strong> Up';
+        if (saleHeaderTeamEl) saleHeaderTeamEl.innerHTML = '🎯 Team: <strong>90 HV</strong> <span style="font-weight:400; color:var(--text-muted); font-size:0.68rem;">(63 New + 27 Up)</span>';
+    } else if (curSelVal === "11-2026") {
         if (targetNewRevEl) targetNewRevEl.textContent = 'Mục tiêu: 59 HV (350.000.000 đ)';
         if (targetUpRevEl) targetUpRevEl.textContent = 'Mục tiêu: 12 HV (50.000.000 đ)';
         if (saleHeaderAOVEl) saleHeaderAOVEl.innerHTML = '🎯 AOV: <strong>5.88M</strong>/đơn';
@@ -1035,13 +1141,86 @@ function renderWeeklySprint() {
     const selector = document.getElementById('monthSelector');
     const selectedMonth = selector ? selector.value : "11-2026";
 
-    if (selectedMonth !== "09-2026" && selectedMonth !== "10-2026" && selectedMonth !== "11-2026") {
+    if (selectedMonth !== "09-2026" && selectedMonth !== "10-2026" && selectedMonth !== "11-2026" && selectedMonth !== "12-2026") {
         container.innerHTML = '';
         container.style.display = 'none';
         return;
     }
 
     container.style.display = 'block';
+    if (selectedMonth === "12-2026") {
+        container.innerHTML = `
+            <div style="background: var(--bg-panel); border: 1.5px solid rgba(212, 175, 55, 0.35); padding: 18px 22px; border-radius: var(--card-radius); box-shadow: var(--glass-shadow); margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(121, 85, 72, 0.12); padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="background: var(--primary); color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.74rem; letter-spacing: 0.6px;">THÁNG 12/2026</span>
+                        <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.2px;">
+                            <i class='bx bxs-bullseye' style="color: var(--primary);"></i> BỨC TRANH MỤC TIÊU & CHỈ SỐ THÁNG 12
+                        </h3>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+                    <!-- Card 1: SALE -->
+                    <div style="background: #FFFFFF; border: 1px solid rgba(212, 175, 55, 0.25); border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.3px;"><i class='bx bx-dollar-circle' style="color: var(--primary); font-size: 1rem; vertical-align: middle;"></i> 1. SALE (450M)</span>
+                            <span style="font-size: 0.7rem; background: rgba(212,175,55,0.15); color: #8D6E63; padding: 2px 8px; border-radius: 4px; font-weight: 700;">63 New + 27 Up</span>
+                        </div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.75;">
+                            • <b>Khánh Linh:</b> 150.000.000 VNĐ<br>
+                            • <b>Hồng Thơm:</b> 150.000.000 VNĐ<br>
+                            • <b>Minh Anh (Sale + Seeding):</b> 100.000.000 VNĐ<br>
+                            • <b>Trâm (CSKH Upsale):</b> 50.000.000 VNĐ (17 Up) · Sale: 10 Up<br>
+                            • <i>AOV: New 5.88M · Up 3M · 3 Sale: 100M/tuần (T1-T4)</i>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: MKT & SEEDING -->
+                    <div style="background: #FFFFFF; border: 1px solid rgba(21, 101, 192, 0.2); border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.3px;"><i class='bx bx-line-chart' style="color: var(--info); font-size: 1rem; vertical-align: middle;"></i> 2. MKT & SEEDING</span>
+                            <span style="font-size: 0.7rem; background: rgba(21,101,192,0.12); color: var(--info); padding: 2px 8px; border-radius: 4px; font-weight: 700;">220 SĐT (160 Ads + 60 Org)</span>
+                        </div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.75;">
+                            • <b>Ads:</b> 160 SĐT · 400 Mess · DT Ads 150M · CPL &le; 100K · CP/DT &le; 15% · Mess &le; 50K<br>
+                            • <b>Seeding (10 CTV):</b> 15 SĐT/tuần · 5 đơn/tuần · Doanh thu 120M<br>
+                            • <b>Social:</b> +500 Follow · +1.200 TV Group
+                        </div>
+                    </div>
+
+                    <!-- Card 3: QLCL -->
+                    <div style="background: #FFFFFF; border: 1px solid rgba(46, 125, 50, 0.2); border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.3px;"><i class='bx bx-award' style="color: var(--success); font-size: 1rem; vertical-align: middle;"></i> 3. QLCL (Diệu Linh)</span>
+                            <span style="font-size: 0.7rem; background: rgba(46,125,50,0.12); color: var(--success); padding: 2px 8px; border-radius: 4px; font-weight: 700;">4 Lớp Kết Khóa (40 HV)</span>
+                        </div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.75;">
+                            • <b>Vận hành:</b> 26 lớp (10 Khai giảng mới)<br>
+                            • <b>Chuyên cần:</b> &ge; 85% · <b>Đạt chuẩn:</b> &ge; 90% · <b>BTVN:</b> &ge; 80%<br>
+                            • <b>Upsell (QLCL):</b> Chốt 26 HV (65%) · <b>Dự giờ:</b> 12 lớp (&ge; 90đ) · <b>Test:</b> 27 bài<br>
+                            • <b>GV/DT:</b> &le; 25%
+                        </div>
+                    </div>
+
+                    <!-- Card 4: ACTION -->
+                    <div style="background: #FFFFFF; border: 1px solid rgba(198, 40, 40, 0.2); border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.3px;"><i class='bx bx-calendar-check' style="color: var(--danger); font-size: 1rem; vertical-align: middle;"></i> 4. TIẾN ĐỘ TRỌNG TÂM</span>
+                            <span style="font-size: 0.7rem; background: rgba(198,40,40,0.12); color: var(--danger); padding: 2px 8px; border-radius: 4px; font-weight: 700;">Mục tiêu tháng 12</span>
+                        </div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.75;">
+                            • <b>Tuyển sinh:</b> Fill 10 lớp mới (12-15 hv/lớp; lớp 1:1 = 1 hv)<br>
+                            • <b>Sự kiện Phễu:</b> 2 Webinar (1 TOPIK + 1 GT) · 200 Form · 100 Zoom<br>
+                            • <b>Kỷ luật:</b> 100% Lead nhập DotB trong ngày · Phản hồi PC &le; 15p
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
     if (selectedMonth === "11-2026") {
         container.innerHTML = `
             <div style="background: var(--bg-panel); border: 1.5px solid rgba(212, 175, 55, 0.35); padding: 18px 22px; border-radius: var(--card-radius); box-shadow: var(--glass-shadow); margin-bottom: 16px;">
@@ -1261,10 +1440,10 @@ function renderStudentFeedback() {
     let realFeedbacks = DASHBOARD_DATA.feedbacks || [];
     // Gộp thêm dữ liệu từ LocalStorage (cho các feedback vừa mới gửi xong)
     let mockFeedbacks = JSON.parse(localStorage.getItem('hikorean_feedbacks') || '[]');
-    
+
     // Ở đây ta cộng dồn cả 2 nguồn để đảm bảo "đủ các lớp"
     let allFeedbacks = [...realFeedbacks];
-    
+
     // Thêm các feedback từ mock mà chưa có trong real (hoặc cứ thêm hết rồi group)
     mockFeedbacks.forEach(m => {
         // Chỉ thêm nếu feedback này thuộc tháng đang chọn
@@ -1295,7 +1474,7 @@ function renderStudentFeedback() {
 
         classMap[cls].totalScores += avg;
         classMap[cls].reviewCount++;
-        
+
         // Cập nhật ngày gần nhất để sort (dùng logic parse tay để tránh lỗi trình duyệt)
         const dateParts = f.date.split('/');
         if (dateParts.length >= 3) {
@@ -1367,10 +1546,12 @@ function renderBSCTable() {
     const d = DASHBOARD_DATA;
     const tbody = document.getElementById('summary-metrics');
     if (!tbody) return;
+    const bscSelector = document.getElementById('monthSelector');
+    const isDec = bscSelector && bscSelector.value === "12-2026";
     const items = [
         { kpi: 'Doanh thu thuần', actual: formatCurrency(d.summary.totalRevenue), target: formatCurrency(d.summary.revenueGoal), status: d.summary.totalRevenue >= d.summary.revenueGoal ? 'process' : 'finance' },
         { kpi: 'Tỉ suất MKT/DT (Ads)', actual: `${d.summary.mktCostRatio}% (CP: ${(d.summary.mktCost / 1000000).toFixed(1)}M / DT New: ${(d.summary.totalMktAdsRevenue / 1000000).toFixed(1)}M)`, target: `< ${d.summary.mktTarget}%`, status: (d.summary.mktCostRatio === "∞" || parseFloat(d.summary.mktCostRatio) > d.summary.mktTarget) ? 'finance' : 'process' },
-        { kpi: 'Tỉ suất GV/DT', actual: `${d.summary.teacherCostRatio}%`, target: '20-25%', status: 'process' },
+        { kpi: 'Tỉ suất GV/DT', actual: `${d.summary.teacherCostRatio}%`, target: isDec ? '≤ 25%' : '20-25%', status: 'process' },
         { kpi: 'Điểm CSAT', actual: d.growth.avgSatisfaction, target: '> 4.5', status: 'growth' },
         { kpi: 'Chốt đơn / Inbox', actual: `${d.customer.funnel.conversionRate}%`, target: '> 10%', status: 'process' }
     ];
@@ -1444,6 +1625,7 @@ function renderMktKpiTable() {
     const isSep = (selectedMonth === "09-2026");
     const isOct = (selectedMonth === "10-2026");
     const isNov = (selectedMonth === "11-2026");
+    const isDec = (selectedMonth === "12-2026");
     const isSepOrOct = isSep || isOct;
 
     const f = DASHBOARD_DATA.customer.funnel || {};
@@ -1452,30 +1634,31 @@ function renderMktKpiTable() {
     const dataToLeadRate = mktData > 0 ? (mktLeads / mktData * 100) : 0;
     const mktCost = DASHBOARD_DATA.summary.mktCost || 0;
     const mktCostRatioVal = parseFloat(DASHBOARD_DATA.summary.mktCostRatio) || 0;
-    const mktCostTarget = (isSepOrOct || isNov) ? 15 : 12;
+    const mktCostTarget = (isSepOrOct || isNov || isDec) ? 15 : 12;
     const isMktCostRatioValid = DASHBOARD_DATA.summary.mktCostRatio !== "∞" && mktCostRatioVal > 0 && mktCostRatioVal <= mktCostTarget;
 
-    const targetLeads = isNov ? 180 : (isSepOrOct ? 280 : 334);
+    // T12: 160 SĐT Ads | T11: 180 | T9-T10: 280 | còn lại: 334
+    const targetLeads = isDec ? 160 : (isNov ? 180 : (isSepOrOct ? 280 : 334));
     const leadProgress = Math.round((mktLeads / targetLeads) * 100);
 
     const cpl = mktLeads > 0 ? Math.round(mktCost / mktLeads) : 0;
-    const cplTarget = (isSepOrOct || isNov) ? 100000 : 120000;
+    const cplTarget = (isSepOrOct || isNov || isDec) ? 100000 : 120000;
     const isCplValid = cpl > 0 && cpl <= cplTarget;
 
-    // 2. Chuyển đổi SĐT (60% target for Sep/Oct, 50% for Nov)
-    const leadConvTarget = isNov ? 50 : 60;
+    // 2. Chuyển đổi SĐT (T12: 40% | T11: 50% | còn lại: 60%)
+    const leadConvTarget = isDec ? 40 : (isNov ? 50 : 60);
     const leadRateProgress = Math.round((dataToLeadRate / leadConvTarget) * 100);
 
     // Update Social Chips
     const mktFB = document.getElementById('mktFB');
-    const fbTarget = isNov ? 500 : (isSep ? 100 : 300);
+    const fbTarget = (isNov || isDec) ? 500 : (isSep ? 100 : 300);
     if (mktFB) mktFB.textContent = `${DASHBOARD_DATA.growth.fbFollowers || 0} / ${fbTarget}`;
 
     const mktGroup = document.getElementById('mktGroup');
-    const groupTarget = isNov ? 1200 : (isOct ? 1000 : (isSep ? 300 : 500));
+    const groupTarget = (isNov || isDec) ? 1200 : (isOct ? 1000 : (isSep ? 300 : 500));
     if (mktGroup) mktGroup.textContent = `${DASHBOARD_DATA.growth.congDongMembers || 0} / ${groupTarget}`;
 
-    // 5. Livestream stats
+    // 5. Livestream stats (T12 không có chỉ tiêu Livestream nên ẩn dòng này)
     const liveAvg = DASHBOARD_DATA.growth.livestreamViewsAvg || 0;
     let liveActualText = 'C Thuý và C Minji';
     let liveProgressHtml = '<span style="color: var(--text-muted); font-weight: 600; font-size: 0.75rem;">--</span>';
@@ -1485,6 +1668,14 @@ function renderMktKpiTable() {
         const liveColor = liveProgressPct >= 100 ? 'var(--success)' : 'var(--warning)';
         liveProgressHtml = `<span style="color: ${liveColor}; font-weight: 800; font-size: 0.78rem;">${liveProgressPct}%</span>`;
     }
+
+    const liveRowHtml = isDec ? '' : `
+        <tr style="background: rgba(0, 0, 0, 0.02); vertical-align: middle;">
+            <td style="padding: 8px 10px; font-weight: 700; color: var(--text-main); font-size: 0.78rem; white-space: nowrap;"><i class='bx bx-video' style="color:var(--info);"></i> 5. Livestream (C Thuý & Minji)</td>
+            <td style="padding: 8px 6px; text-align: center; color: var(--text-muted); font-size: 0.75rem; font-weight: 600;">&gt; 30 mắt/buổi</td>
+            <td style="padding: 8px 6px; text-align: center; font-weight: 700; color: var(--text-main); font-size: 0.78rem;">${liveActualText}</td>
+            <td style="padding: 8px 10px; text-align: right;">${liveProgressHtml}</td>
+        </tr>`;
 
     tbody.innerHTML = `
         <tr style="background: rgba(0, 0, 0, 0.02); vertical-align: middle;">
@@ -1511,12 +1702,7 @@ function renderMktKpiTable() {
             <td style="padding: 8px 6px; text-align: center; font-weight: 800; color: var(--warning); font-size: 0.78rem;">${dataToLeadRate.toFixed(1)}%</td>
             <td style="padding: 8px 10px; text-align: right;"><span style="color: ${leadRateProgress>=100?'var(--success)':'var(--warning)'}; font-weight: 800; font-size: 0.78rem;">${leadRateProgress}%</span></td>
         </tr>
-        <tr style="background: rgba(0, 0, 0, 0.02); vertical-align: middle;">
-            <td style="padding: 8px 10px; font-weight: 700; color: var(--text-main); font-size: 0.78rem; white-space: nowrap;"><i class='bx bx-video' style="color:var(--info);"></i> 5. Livestream (C Thuý & Minji)</td>
-            <td style="padding: 8px 6px; text-align: center; color: var(--text-muted); font-size: 0.75rem; font-weight: 600;">&gt; 30 mắt/buổi</td>
-            <td style="padding: 8px 6px; text-align: center; font-weight: 700; color: var(--text-main); font-size: 0.78rem;">${liveActualText}</td>
-            <td style="padding: 8px 10px; text-align: right;">${liveProgressHtml}</td>
-        </tr>
+        ${liveRowHtml}
     `;
 }
 
@@ -1570,7 +1756,16 @@ function renderSalesList() {
     let targetAOV = 5880000;
     let targetMap = {};
 
-    if (selectedMonth === "11-2026") {
+    if (selectedMonth === "12-2026") {
+        // T12: AOV New 5.88tr, Up 3tr (không xét AOV riêng từng người). Trâm: 17 HV Up. 3 Sale: 10 Up chung, chưa chia từng người.
+        targetAOV = 5880000;
+        targetMap = {
+            'Khánh Linh': { rev: 150000000, new: 0, up: 0, skipAOV: true },
+            'Hồng Thơm': { rev: 150000000, new: 0, up: 0, skipAOV: true },
+            'Minh Anh': { rev: 100000000, new: 0, up: 0, skipAOV: true },
+            'Trâm': { rev: 50000000, new: 0, up: 17, skipAOV: true }
+        };
+    } else if (selectedMonth === "11-2026") {
         targetAOV = 5880000;
         targetMap = {
             'Khánh Linh': { rev: 150000000, new: 21, up: 6 },
@@ -1610,7 +1805,8 @@ function renderSalesList() {
         else if (k.includes('Minh Ngọc')) newKey = 'Minh Ngọc';
         else if (k.includes('Thơm')) newKey = 'Hồng Thơm';
         else if (k.includes('Linh')) newKey = 'Khánh Linh';
-        
+        else if (k.includes('Trâm') || k.includes('Tram')) newKey = 'Trâm';
+
         if (!normalizedStats[newKey]) normalizedStats[newKey] = { rev: 0, newCount: 0, upCount: 0 };
         normalizedStats[newKey].rev += stats[k].rev || 0;
         normalizedStats[newKey].newCount += stats[k].newCount || 0;
@@ -1629,14 +1825,14 @@ function renderSalesList() {
     tbody.innerHTML = sorted.map(([name, s]) => {
         const t = targetMap[name] || { rev: 100000000, new: 0, up: 0 };
         const revProgress = Math.min(100, Math.round((s.rev / t.rev) * 100));
-        
+
         const totalOrders = s.newCount + s.upCount;
         const totalTargetOrders = t.new + t.up;
         const actualAOV = totalOrders > 0 ? Math.round(s.rev / totalOrders) : 0;
         const actualAOVInM = totalOrders > 0 ? (s.rev / totalOrders / 1000000).toFixed(2) : '0.00';
-        
+
         const isRevDone = s.rev >= t.rev;
-        const isAOVDone = actualAOV >= targetAOV;
+        const isAOVDone = t.skipAOV ? true : actualAOV >= targetAOV;
         const isKPIDone = isRevDone && isAOVDone;
 
         let statusText = 'Chưa đạt ⏳';
@@ -1649,11 +1845,18 @@ function renderSalesList() {
             statusStyle = 'background: rgba(255, 152, 0, 0.2); color: #FFB74D; border: 1px solid rgba(255, 152, 0, 0.4);';
         }
 
-        let aovStyle = (actualAOV >= targetAOV) 
-            ? 'background: rgba(76, 175, 80, 0.15); color: #81C784; border: 1px solid rgba(76, 175, 80, 0.3);' 
-            : (actualAOV > 0 
+        let aovStyle = (actualAOV >= targetAOV)
+            ? 'background: rgba(76, 175, 80, 0.15); color: #81C784; border: 1px solid rgba(76, 175, 80, 0.3);'
+            : (actualAOV > 0
                 ? 'background: rgba(255, 152, 0, 0.15); color: #FFB74D; border: 1px solid rgba(255, 152, 0, 0.3);'
                 : 'background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1);');
+
+        const hvTargetHtml = totalTargetOrders > 0
+            ? `<span style="font-weight: 500; font-size: 0.72rem; color: var(--text-muted);">/ ${totalTargetOrders} HV</span>`
+            : `<span style="font-weight: 500; font-size: 0.72rem; color: var(--text-muted);">HV</span>`;
+        const newChip = t.new > 0 ? `New ${s.newCount}/${t.new}` : `New ${s.newCount}`;
+        const upChip = t.up > 0 ? `Up ${s.upCount}/${t.up}` : `Up ${s.upCount}`;
+        const aovTargetHtml = t.skipAOV ? (selectedMonth === "12-2026" ? `<div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;">New 5.88M · Up 3M</div>` : '') : `<div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;">Target ${(targetAOV / 1000000).toFixed(2)}M</div>`;
 
         return `
         <tr style="background: rgba(255, 255, 255, 0.02); transition: background 0.2s;">
@@ -1673,17 +1876,17 @@ function renderSalesList() {
 
             <td style="padding: 10px; text-align: center; vertical-align: middle; width: 22%;">
                 <div style="font-size: 0.8rem; font-weight: 800; color: var(--text-main);">
-                    ${totalOrders} <span style="font-weight: 500; font-size: 0.72rem; color: var(--text-muted);">/ ${totalTargetOrders} HV</span>
+                    ${totalOrders} ${hvTargetHtml}
                 </div>
                 <div style="display: flex; justify-content: center; gap: 6px; font-size: 0.64rem; color: var(--text-muted); margin-top: 3px;">
-                    <span style="background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px;">New ${s.newCount}/${t.new}</span>
-                    <span style="background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px;">Up ${s.upCount}/${t.up}</span>
+                    <span style="background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px;">${newChip}</span>
+                    <span style="background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px;">${upChip}</span>
                 </div>
             </td>
 
             <td style="padding: 10px; text-align: center; vertical-align: middle; width: 17%;">
                 <span style="display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; ${aovStyle}">${actualAOVInM}M</span>
-                <div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;">Target ${(targetAOV / 1000000).toFixed(2)}M</div>
+                ${aovTargetHtml}
             </td>
 
             <td style="padding: 10px; text-align: right; vertical-align: middle; width: 15%;">
@@ -1734,7 +1937,14 @@ function renderRaceCards() {
     let targets = [];
     let targetAOVVal = 5.88;
 
-    if (selectedMonth === "11-2026") {
+    if (selectedMonth === "12-2026") {
+        targetAOVVal = 5.88;
+        targets = [
+            { name: 'Khánh Linh', goal: 150000000, newGoal: 0, upGoal: 0 },
+            { name: 'Hồng Thơm', goal: 150000000, newGoal: 0, upGoal: 0 },
+            { name: 'Minh Anh', goal: 100000000, newGoal: 0, upGoal: 0 }
+        ];
+    } else if (selectedMonth === "11-2026") {
         targetAOVVal = 5.88;
         targets = [
             { name: 'Khánh Linh', goal: 150000000, newGoal: 21, upGoal: 6 },
@@ -1763,7 +1973,7 @@ function renderRaceCards() {
             { name: 'Hồng Thơm', goal: 150000000, newGoal: 22, upGoal: 5 }
         ];
     }
-    const dailyTarget = 5000000; 
+    const dailyTarget = 5000000;
     const stats = DASHBOARD_DATA.financial.saleStats || {};
 
     let dateText = 'nay';
